@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>将棋対局時計</title>
-    <meta name="description" content="将棋・チェス・オセロなどに使える、ブラウザだけで動く2人用対局時計。A free two-player game clock for shogi, chess, othello and other board games. Runs entirely in your browser." />
+    <meta name="description" content="将棋・チェス・オセロなどに使える、ブラウザだけで動く2人用対局時計。A free two-player game clock for shogi, chess, othello and other board games. Runs entirely in your browser, with optional Fischer increment." />
     <meta property="og:title" content="game-clock — 2人用対局時計 / Two-player Game Clock" />
     <meta property="og:description" content="将棋・チェス・オセロなどに使える、ブラウザだけで動く2人用対局時計。A free two-player game clock for shogi, chess, othello and other board games." />
     <meta property="og:image" content="https://raw.githubusercontent.com/Hatch11-code/game-clock/main/screenshot.png" />
@@ -268,6 +268,7 @@
       .player-set { border-top: 1px dashed var(--field-line); padding: 14px 0 4px; }
       .player-set h3 { margin: 0 0 10px; font-size: 1rem; display: flex; align-items: center; gap: .5em; }
       .time-inputs { display: flex; align-items: center; gap: 8px; }
+      .inc-row { margin-top: 10px; }
       .time-inputs label { font-weight: 700; font-size: .9rem; display: flex; align-items: center; gap: 6px; }
       .time-inputs input {
         width: 5.2em; font: inherit; font-weight: 700; text-align: center;
@@ -340,11 +341,22 @@
           <button type="button" class="preset" data-min="30">30分</button>
           <button type="button" class="preset" data-min="60">60分</button>
         </div>
+        <div class="preset-row" id="incPresetRow" role="group" aria-label="加算プリセット">
+          <button type="button" class="preset inc-preset sel" data-inc="0">+0秒</button>
+          <button type="button" class="preset inc-preset" data-inc="1">+1秒</button>
+          <button type="button" class="preset inc-preset" data-inc="2">+2秒</button>
+          <button type="button" class="preset inc-preset" data-inc="3">+3秒</button>
+          <button type="button" class="preset inc-preset" data-inc="5">+5秒</button>
+          <button type="button" class="preset inc-preset" data-inc="10">+10秒</button>
+        </div>
         <div class="player-set">
           <h3 id="setP1">プレイヤー1</h3>
           <div class="time-inputs">
             <label><input type="number" id="min1" min="0" max="180" step="1" value="10" inputmode="numeric" /> <span class="unit-min">分</span></label>
             <label><input type="number" id="sec1" min="0" max="59" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
+          </div>
+          <div class="time-inputs inc-row">
+            <label><span class="inc-label">加算（1手ごと）</span><input type="number" id="inc1" min="0" max="60" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
           </div>
         </div>
         <div class="player-set">
@@ -352,6 +364,9 @@
           <div class="time-inputs">
             <label><input type="number" id="min2" min="0" max="180" step="1" value="10" inputmode="numeric" /> <span class="unit-min">分</span></label>
             <label><input type="number" id="sec2" min="0" max="59" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
+          </div>
+          <div class="time-inputs inc-row">
+            <label><span class="inc-label">加算（1手ごと）</span><input type="number" id="inc2" min="0" max="60" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
           </div>
         </div>
         <p class="err" id="settingsErr" role="alert"></p>
@@ -418,7 +433,7 @@
             btnStart: '対局開始', btnSettings: '時間設定', btnPause: '一時停止',
             btnReset: '初期化', btnResume: '再開する', btnNewGame: 'もう一局',
             btnSoundOn: '音 オン', btnSoundOff: '音 オフ',
-            hintReady: 'プレイヤー1の手番から始まります。持ち時間はプレイヤーごとに設定できます（初期値：各10分／秒読みなし）',
+            hintReady: 'プレイヤー1の手番から始まります。持ち時間はプレイヤーごとに設定できます（初期値：各10分／加算なし）',
             hintRunning: '着手したら、自分の側のパネルをタップして手番交代',
             hintPaused: '時計は止まっています。再開するとプレイヤー{n} の時間が進みます',
             hintFinished: '同じ持ち時間でもう一局始めるか、時間設定から変更できます',
@@ -430,7 +445,8 @@
             annFinish: '時間切れ。プレイヤー{l}の切れ負け、プレイヤー{w}の勝ちです。',
             annReset: '初期化しました。',
             setTitle: '持ち時間の設定',
-            setLead: '両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。秒読み・時間追加はありません。',
+            setLead: '両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。1手ごとの加算（フィッシャー方式）も設定できます。秒読みはありません。',
+            setInc: '加算（1手ごと）', incPresetGroup: '加算プリセット', incSuffix: '秒',
             presetSuffix: '分', minUnit: '分', secUnit: '秒',
             btnClose: '閉じる', btnApply: 'この時間で決定',
             setErr: '持ち時間は各プレイヤー1秒以上で設定してください。',
@@ -460,7 +476,7 @@
             btnStart: 'Start game', btnSettings: 'Time settings', btnPause: 'Pause',
             btnReset: 'Reset', btnResume: 'Resume', btnNewGame: 'New game',
             btnSoundOn: 'Sound on', btnSoundOff: 'Sound off',
-            hintReady: 'Player 1 moves first. You can set a separate time for each player (default: 10 min each, no byoyomi).',
+            hintReady: 'Player 1 moves first. You can set a separate time for each player (default: 10 min each, no increment).',
             hintRunning: 'After you move, tap your panel to switch turns',
             hintPaused: "The clock is stopped. Resuming restarts Player {n}'s clock.",
             hintFinished: 'Start a new game with the same time, or change it in Time settings',
@@ -472,7 +488,8 @@
             annFinish: 'Time up. Player {l} loses on time. Player {w} wins.',
             annReset: 'Clock reset.',
             setTitle: 'Time settings',
-            setLead: 'Pick a shared preset, or set minutes and seconds for each player. No byoyomi or increments.',
+            setLead: 'Pick a shared preset, or set minutes and seconds for each player. Optional Fischer increment per move. No byoyomi.',
+            setInc: 'Increment per move', incPresetGroup: 'Increment presets', incSuffix: ' sec',
             presetSuffix: ' min', minUnit: 'min', secUnit: 'sec',
             btnClose: 'Close', btnApply: 'Apply',
             setErr: 'Please give each player at least 1 second.',
@@ -497,6 +514,7 @@
 
         /* 設定された持ち時間（ミリ秒） */
         var cfg = { 1: 10 * 60 * 1000, 2: 10 * 60 * 1000 };
+        var cfgInc = { 1: 0, 2: 0 };  /* 1手ごとの加算（ミリ秒、フィッシャー方式） */
 
         /* 対局状態。残り時間は「手番開始時点の残量 − 実経過時間」で常に計算し、
            setIntervalの誤差やバックグラウンド復帰の影響を受けないようにする。 */
@@ -560,7 +578,7 @@
               subEls[p].textContent = (S.winner === p) ? tr('subWin') : tr('subLose');
             } else if (S.status === 'ready') {
               tagEls[p].textContent = tr('turnTag');
-              subEls[p].textContent = tr('subTime', { t: fmtLong(cfg[p]) });
+              subEls[p].textContent = tr('subTime', { t: fmtLong(cfg[p]) + (cfgInc[p] > 0 ? ' +' + Math.round(cfgInc[p] / 1000) + (lang === 'en' ? 's' : '秒') : '') });
             } else {
               tagEls[p].textContent = tr('turnTag');
               subEls[p].textContent = (S.turn === p)
@@ -686,6 +704,7 @@
           if (S.status !== 'running') return;
           commitTurn();
           if (S.remain[S.turn] <= 0) { finishGame(S.turn); return; }
+          if (cfgInc[S.turn] > 0) S.remain[S.turn] += cfgInc[S.turn];
           S.turn = (S.turn === 1) ? 2 : 1;
           S.base = S.remain[S.turn];
           S.turnStart = Date.now();
@@ -754,8 +773,11 @@
           $('sec1').value = Math.floor((cfg[1] % 60000) / 1000);
           $('min2').value = Math.floor(cfg[2] / 60000);
           $('sec2').value = Math.floor((cfg[2] % 60000) / 1000);
+          $('inc1').value = Math.round(cfgInc[1] / 1000);
+          $('inc2').value = Math.round(cfgInc[2] / 1000);
           els.settingsErr.textContent = '';
           markPreset();
+          markIncPreset();
           els.settingsOverlay.classList.add('open');
         }
         function closeSettings() { els.settingsOverlay.classList.remove('open'); }
@@ -781,6 +803,25 @@
         ['min1', 'sec1', 'min2', 'sec2'].forEach(function (id) {
           $(id).addEventListener('input', markPreset);
         });
+        function markIncPreset() {
+          var i1 = parseInt($('inc1').value, 10), i2 = parseInt($('inc2').value, 10);
+          var nodes = document.querySelectorAll('#incPresetRow .preset');
+          for (var i = 0; i < nodes.length; i++) {
+            var pi = parseInt(nodes[i].getAttribute('data-inc'), 10);
+            nodes[i].classList.toggle('sel', i1 === i2 && pi === i1);
+          }
+        }
+        document.querySelectorAll('#incPresetRow .preset').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var v = b.getAttribute('data-inc');
+            $('inc1').value = v; $('inc2').value = v;
+            els.settingsErr.textContent = '';
+            markIncPreset();
+          });
+        });
+        ['inc1', 'inc2'].forEach(function (id) {
+          $(id).addEventListener('input', markIncPreset);
+        });
         $('settingsCancel').addEventListener('click', closeSettings);
         $('settingsApply').addEventListener('click', function () {
           function read(mId, sId) {
@@ -797,6 +838,12 @@
             return;
           }
           cfg[1] = t1; cfg[2] = t2;
+          function readInc(id) {
+            var v = parseInt($(id).value, 10);
+            if (isNaN(v)) v = 0;
+            return Math.min(60, Math.max(0, v)) * 1000;
+          }
+          cfgInc[1] = readInc('inc1'); cfgInc[2] = readInc('inc2');
           closeSettings();
           resetGame();
         });
@@ -826,6 +873,13 @@
           }
           $('setP1').textContent = tr('player', { n: 1 });
           $('setP2').textContent = tr('player', { n: 2 });
+          var il = document.querySelectorAll('.inc-label');
+          for (var a = 0; a < il.length; a++) il[a].textContent = tr('setInc');
+          $('incPresetRow').setAttribute('aria-label', tr('incPresetGroup'));
+          var ipresets = document.querySelectorAll('#incPresetRow .preset');
+          for (var b = 0; b < ipresets.length; b++) {
+            ipresets[b].textContent = '+' + ipresets[b].getAttribute('data-inc') + tr('incSuffix');
+          }
           var um = document.querySelectorAll('.unit-min'), us = document.querySelectorAll('.unit-sec');
           for (var j = 0; j < um.length; j++) um[j].textContent = tr('minUnit');
           for (var k = 0; k < us.length; k++) us[k].textContent = tr('secUnit');
