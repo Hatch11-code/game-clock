@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>将棋対局時計</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --frame: #241407;
+        --frame-2: #170c03;
+        --board: #eec987;
+        --board-2: #e3b96a;
+        --board-dim: #cdb083;
+        --ink: #2a1a08;
+        --ink-soft: #5d4520;
+        --panel-dim-ink: #6b5836;
+        --accent: #b3371c;       /* 朱 */
+        --accent-ink: #ffffff;
+        --warn: #b96a00;
+        --danger: #c22318;
+        --center-bg: #2e1c0b;
+        --center-ink: #f3e3c2;
+        --center-soft: #c8ab7d;
+        --btn-bg: #f6e7c6;
+        --btn-ink: #2a1a08;
+        --btn-primary-bg: #b3371c;
+        --btn-primary-ink: #fff7ea;
+        --sheet-bg: #fdf6e3;
+        --sheet-ink: #2a1a08;
+        --field-bg: #ffffff;
+        --field-line: #c9a86a;
+        --shadow: rgba(20, 10, 0, .45);
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --frame: #120a04;
+          --frame-2: #0b0602;
+          --board: #8a6a35;
+          --board-2: #7c5f2e;
+          --board-dim: #55432a;
+          --ink: #fdf3da;
+          --ink-soft: #e8d3a5;
+          --panel-dim-ink: #b39c72;
+          --accent: #e0573a;
+          --warn: #eda93c;
+          --danger: #ff6a58;
+          --center-bg: #1d1206;
+          --center-ink: #f3e3c2;
+          --center-soft: #a98d5f;
+          --btn-bg: #3a2a12;
+          --btn-ink: #f6e7c6;
+          --btn-primary-bg: #c74327;
+          --sheet-bg: #241708;
+          --sheet-ink: #f6e7c6;
+          --field-bg: #170e04;
+          --field-line: #6d5426;
+          --shadow: rgba(0, 0, 0, .6);
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", sans-serif;
+        background: var(--frame-2);
+        color: var(--ink);
+        overflow: hidden;
+      }
+      button { font: inherit; cursor: pointer; }
+      button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+      .app {
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background:
+          linear-gradient(160deg, var(--frame) 0%, var(--frame-2) 100%);
+        padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+        gap: 10px;
+      }
+
+      /* ===== 盤面（2つの時計＋中央バー） ===== */
+      .board {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: 1fr auto 1fr;
+        gap: 10px;
+      }
+
+      .panel {
+        position: relative;
+        border: none;
+        border-radius: var(--radius);
+        background: linear-gradient(155deg, var(--board) 0%, var(--board-2) 100%);
+        color: var(--ink);
+        padding: 0;
+        overflow: hidden;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: filter .25s ease, box-shadow .25s ease, background .25s ease;
+        box-shadow: inset 0 0 0 1px rgba(60, 38, 8, .25), 0 4px 14px var(--shadow);
+        text-align: center;
+      }
+      .panel-inner {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        gap: .4em;
+        padding: 14px;
+      }
+      /* 縦向き：プレイヤー1は向かい側の相手が読めるよう180度回転 */
+      #panel1 .panel-inner { transform: rotate(180deg); }
+
+      .panel .who {
+        display: flex; align-items: center; gap: .55em;
+        font-family: "Shippori Mincho B1", serif;
+        font-weight: 800;
+        font-size: clamp(1rem, 3.4vmin, 1.5rem);
+        letter-spacing: .12em;
+      }
+      .panel .turn-tag {
+        font-size: clamp(.72rem, 2.2vmin, .9rem);
+        font-weight: 900;
+        letter-spacing: .3em;
+        padding: .28em .9em .28em 1.2em;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        opacity: 0;
+        transform: translateY(4px);
+        transition: opacity .2s ease, transform .2s ease;
+      }
+      .panel .time {
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(3.4rem, 17vmin, 9.5rem);
+        line-height: 1;
+        letter-spacing: .01em;
+      }
+      .panel .sub {
+        font-size: clamp(.78rem, 2.4vmin, .95rem);
+        font-weight: 700;
+        color: var(--ink-soft);
+        min-height: 1.3em;
+      }
+
+      /* 手番でない側は落として、手番側を際立たせる */
+      body[data-status="running"] .panel:not(.active),
+      body[data-status="paused"] .panel:not(.active) { filter: brightness(.72) saturate(.75); }
+      body[data-status="running"] .panel:not(.active) .time,
+      body[data-status="paused"] .panel:not(.active) .time { color: var(--panel-dim-ink); }
+      .panel.active { box-shadow: inset 0 0 0 3px var(--accent), 0 6px 22px var(--shadow); }
+      .panel.active .turn-tag { opacity: 1; transform: none; }
+
+      .panel.low .time { color: var(--warn); }
+      .panel.critical .time { color: var(--danger); }
+      @media (prefers-reduced-motion: no-preference) {
+        .panel.critical.active .time { animation: pulse 1s ease-in-out infinite; }
+        @keyframes pulse { 50% { opacity: .55; } }
+      }
+      .panel.lost { filter: brightness(.6) saturate(.6); }
+      .panel.won { box-shadow: inset 0 0 0 3px var(--warn), 0 6px 22px var(--shadow); }
+      .panel.won .turn-tag { background: var(--warn); opacity: 1; transform: none; }
+      .panel.lost .turn-tag { background: #555; opacity: 1; transform: none; }
+
+      /* ===== 中央バー ===== */
+      .center {
+        background: var(--center-bg);
+        color: var(--center-ink);
+        border-radius: var(--radius);
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 4px 14px var(--shadow);
+        text-align: center;
+      }
+      .status-line {
+        font-weight: 900;
+        font-size: clamp(.95rem, 3vmin, 1.15rem);
+        letter-spacing: .06em;
+        min-height: 1.4em;
+        display: flex; align-items: center; gap: .6em; flex-wrap: wrap; justify-content: center;
+      }
+      .chip {
+        font-size: .72rem; font-weight: 700; letter-spacing: .08em;
+        border: 1px solid var(--center-soft); color: var(--center-soft);
+        border-radius: 999px; padding: .15em .7em;
+        display: none;
+      }
+      .chip.on { display: inline-block; color: #9ed48a; border-color: #9ed48a; }
+      .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+      .cbtn {
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding: .62em 1.25em;
+        font-weight: 900;
+        font-size: clamp(.9rem, 2.8vmin, 1.02rem);
+        background: var(--btn-bg);
+        color: var(--btn-ink);
+        touch-action: manipulation;
+      }
+      .cbtn.primary { background: var(--btn-primary-bg); color: var(--btn-primary-ink); font-size: clamp(1rem, 3.4vmin, 1.2rem); padding: .68em 1.7em; }
+      .cbtn.ghost { background: transparent; color: var(--center-ink); border-color: var(--center-soft); }
+      .cbtn:active { transform: translateY(1px); }
+      .hint { font-size: .76rem; color: var(--center-soft); margin: 0; }
+      .lang-btn { align-self: center; padding: .32em 1.1em; font-size: .8rem; }
+
+      /* 横向き：左右配置（回転は解除） */
+      @media (orientation: landscape) and (min-width: 640px) {
+        .board { grid-template-rows: none; grid-template-columns: 1fr auto 1fr; }
+        #panel1 { order: 1; } .center { order: 2; } #panel2 { order: 3; }
+        #panel1 .panel-inner { transform: none; }
+        .center { flex-direction: column; justify-content: center; max-width: 240px; }
+        .panel .time { font-size: clamp(3rem, 13vmin, 8rem); }
+      }
+
+      /* ===== 設定シート / 確認ダイアログ ===== */
+      .overlay {
+        position: fixed; inset: 0;
+        background: rgba(10, 5, 0, .62);
+        display: none;
+        align-items: flex-end;
+        justify-content: center;
+        z-index: 20;
+        padding: 12px;
+      }
+      .overlay.open { display: flex; }
+      .sheet {
+        background: var(--sheet-bg);
+        color: var(--sheet-ink);
+        border-radius: 18px;
+        width: min(560px, 100%);
+        max-height: 88dvh;
+        overflow: auto;
+        padding: 20px 20px 22px;
+        box-shadow: 0 18px 50px var(--shadow);
+      }
+      .sheet h2 {
+        font-family: "Shippori Mincho B1", serif;
+        font-size: 1.25rem; margin: 0 0 4px; letter-spacing: .08em;
+      }
+      .sheet p.lead { margin: 0 0 14px; font-size: .85rem; opacity: .8; }
+      .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+      .preset {
+        border: 1.5px solid var(--field-line);
+        background: transparent; color: inherit;
+        border-radius: 999px; padding: .42em 1em; font-weight: 700;
+      }
+      .preset.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .player-set { border-top: 1px dashed var(--field-line); padding: 14px 0 4px; }
+      .player-set h3 { margin: 0 0 10px; font-size: 1rem; display: flex; align-items: center; gap: .5em; }
+      .time-inputs { display: flex; align-items: center; gap: 8px; }
+      .time-inputs label { font-weight: 700; font-size: .9rem; display: flex; align-items: center; gap: 6px; }
+      .time-inputs input {
+        width: 5.2em; font: inherit; font-weight: 700; text-align: center;
+        padding: .5em .3em; border-radius: 10px;
+        border: 1.5px solid var(--field-line);
+        background: var(--field-bg); color: inherit;
+        font-variant-numeric: tabular-nums;
+      }
+      .sheet .err { color: var(--danger); font-weight: 700; font-size: .85rem; min-height: 1.2em; margin: 8px 0 0; }
+      .sheet-actions { display: flex; gap: 8px; margin-top: 14px; }
+      .sheet-actions .cbtn { flex: 1; }
+      .sheet-actions .cbtn.primary { background: var(--btn-primary-bg); color: var(--btn-primary-ink); }
+      .sheet-actions .cbtn.ghost { background: transparent; color: inherit; border-color: var(--field-line); }
+      .dialog { text-align: center; }
+      .dialog p { font-weight: 700; margin: 6px 0 2px; }
+      .dialog .small { font-weight: 500; font-size: .85rem; opacity: .75; }
+
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    </style>
+  </head>
+  <body data-status="ready">
+    <div class="app">
+      <div class="board" role="group" id="boardGroup" aria-label="対局時計">
+        <!-- プレイヤー1：縦向きでは上（向かいの相手向けに180度回転） -->
+        <button class="panel" id="panel1" type="button" aria-label="プレイヤー1の時計。タップで手番交代">
+          <span class="panel-inner">
+            <span class="who">
+              <span id="who1">プレイヤー1</span>
+            </span>
+            <span class="turn-tag" id="tag1">手番</span>
+            <span class="time" id="time1">10:00</span>
+            <span class="sub" id="sub1">持ち時間 10分</span>
+          </span>
+        </button>
+
+        <div class="center">
+          <div class="status-line">
+            <span id="statusText">対局の準備ができました</span>
+            <span class="chip" id="wakeChip">画面点灯中</span>
+          </div>
+          <div class="controls" id="controls"><!-- JSで状態ごとに描画 --></div>
+          <p class="hint" id="hint">持ち時間はプレイヤーごとに設定できます（初期値：各10分／秒読みなし）</p>
+          <button type="button" class="cbtn ghost lang-btn" id="langBtn">English</button>
+        </div>
+
+        <!-- プレイヤー2：縦向きでは下 -->
+        <button class="panel" id="panel2" type="button" aria-label="プレイヤー2の時計。タップで手番交代">
+          <span class="panel-inner">
+            <span class="who">
+              <span id="who2">プレイヤー2</span>
+            </span>
+            <span class="turn-tag" id="tag2">手番</span>
+            <span class="time" id="time2">10:00</span>
+            <span class="sub" id="sub2">持ち時間 10分</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 設定シート -->
+    <div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="sheet">
+        <h2 id="settingsTitle">持ち時間の設定</h2>
+        <p class="lead" id="settingsLead">両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。秒読み・時間追加はありません。</p>
+        <div class="preset-row" id="presetRow" role="group" aria-label="共通プリセット">
+          <button type="button" class="preset" data-min="3">3分</button>
+          <button type="button" class="preset" data-min="5">5分</button>
+          <button type="button" class="preset sel" data-min="10">10分</button>
+          <button type="button" class="preset" data-min="15">15分</button>
+          <button type="button" class="preset" data-min="30">30分</button>
+          <button type="button" class="preset" data-min="60">60分</button>
+        </div>
+        <div class="player-set">
+          <h3 id="setP1">プレイヤー1</h3>
+          <div class="time-inputs">
+            <label><input type="number" id="min1" min="0" max="180" step="1" value="10" inputmode="numeric" /> <span class="unit-min">分</span></label>
+            <label><input type="number" id="sec1" min="0" max="59" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
+          </div>
+        </div>
+        <div class="player-set">
+          <h3 id="setP2">プレイヤー2</h3>
+          <div class="time-inputs">
+            <label><input type="number" id="min2" min="0" max="180" step="1" value="10" inputmode="numeric" /> <span class="unit-min">分</span></label>
+            <label><input type="number" id="sec2" min="0" max="59" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
+          </div>
+        </div>
+        <p class="err" id="settingsErr" role="alert"></p>
+        <div class="sheet-actions">
+          <button type="button" class="cbtn ghost" id="settingsCancel">閉じる</button>
+          <button type="button" class="cbtn primary" id="settingsApply">この時間で決定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 初期化の確認 -->
+    <div class="overlay" id="confirmOverlay" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="sheet dialog">
+        <h2 id="confirmTitle">対局を初期化しますか？</h2>
+        <p id="confirmBody">両者の残り時間は、設定した持ち時間に戻ります。</p>
+        <p class="small" id="confirmSmall">対局中の場合、ここまでの経過は破棄されます。</p>
+        <div class="sheet-actions">
+          <button type="button" class="cbtn ghost" id="confirmNo">やめる</button>
+          <button type="button" class="cbtn primary" id="confirmYes">初期化する</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="sr-only" id="liveAnnounce" aria-live="polite"></p>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var $ = function (id) { return document.getElementById(id); };
+        var els = {
+          body: document.body,
+          panel1: $('panel1'), panel2: $('panel2'),
+          time1: $('time1'), time2: $('time2'),
+          sub1: $('sub1'), sub2: $('sub2'),
+          tag1: $('tag1'), tag2: $('tag2'),
+          status: $('statusText'), controls: $('controls'), hint: $('hint'),
+          wakeChip: $('wakeChip'),
+          announce: $('liveAnnounce'),
+          settingsOverlay: $('settingsOverlay'), confirmOverlay: $('confirmOverlay'),
+          settingsErr: $('settingsErr')
+        };
+        var panels = { 1: els.panel1, 2: els.panel2 };
+        var timeEls = { 1: els.time1, 2: els.time2 };
+        var subEls = { 1: els.sub1, 2: els.sub2 };
+        var tagEls = { 1: els.tag1, 2: els.tag2 };
+
+        /* ---------- 言語（日本語 / English） ---------- */
+        var T = {
+          ja: {
+            title: '将棋対局時計',
+            player: 'プレイヤー{n}',
+            turnTag: '手番', wonTag: '勝ち', lostTag: '時間切れ',
+            subTime: '持ち時間 {t}',
+            subWin: '相手の時間切れにより勝ち',
+            subLose: '持ち時間を使い切りました',
+            subThinking: '考え中…着手したらタップ',
+            subPaused: '一時停止中',
+            subWaiting: '相手の着手を待っています',
+            statusReady: '対局の準備ができました',
+            statusTurn: 'プレイヤー{n} の手番',
+            statusPaused: '一時停止中（プレイヤー{n} の手番）',
+            statusFinished: '時間切れ — プレイヤー{l} の切れ負け、プレイヤー{w} の勝ち',
+            btnStart: '対局開始', btnSettings: '時間設定', btnPause: '一時停止',
+            btnReset: '初期化', btnResume: '再開する', btnNewGame: 'もう一局',
+            btnSoundOn: '音 オン', btnSoundOff: '音 オフ',
+            hintReady: 'プレイヤー1の手番から始まります。持ち時間はプレイヤーごとに設定できます（初期値：各10分／秒読みなし）',
+            hintRunning: '着手したら、自分の側のパネルをタップして手番交代',
+            hintPaused: '時計は止まっています。再開するとプレイヤー{n} の時間が進みます',
+            hintFinished: '同じ持ち時間でもう一局始めるか、時間設定から変更できます',
+            wake: '画面点灯中',
+            annStart: '対局開始。プレイヤー1の手番です。',
+            annTurn: 'プレイヤー{n}の手番。残り{t}。',
+            annPause: '一時停止しました。',
+            annResume: '再開しました。プレイヤー{n}の手番です。',
+            annFinish: '時間切れ。プレイヤー{l}の切れ負け、プレイヤー{w}の勝ちです。',
+            annReset: '初期化しました。',
+            setTitle: '持ち時間の設定',
+            setLead: '両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。秒読み・時間追加はありません。',
+            presetSuffix: '分', minUnit: '分', secUnit: '秒',
+            btnClose: '閉じる', btnApply: 'この時間で決定',
+            setErr: '持ち時間は各プレイヤー1秒以上で設定してください。',
+            confirmTitle: '対局を初期化しますか？',
+            confirmBody: '両者の残り時間は、設定した持ち時間に戻ります。',
+            confirmSmall: '対局中の場合、ここまでの経過は破棄されます。',
+            btnCancel: 'やめる', btnDoReset: '初期化する',
+            panelAria: 'プレイヤー{n}の時計。タップで手番交代',
+            boardAria: '対局時計',
+            presetGroup: '共通プリセット',
+            langBtn: 'English'
+          },
+          en: {
+            title: 'Shogi Game Clock',
+            player: 'Player {n}',
+            turnTag: 'Your turn', wonTag: 'Won', lostTag: 'Time up',
+            subTime: 'Time: {t}',
+            subWin: 'Won — opponent ran out of time',
+            subLose: 'Ran out of time',
+            subThinking: 'Thinking… tap after you move',
+            subPaused: 'Paused',
+            subWaiting: "Waiting for your opponent's move",
+            statusReady: 'Ready to start',
+            statusTurn: 'Player {n} to move',
+            statusPaused: 'Paused (Player {n} to move)',
+            statusFinished: 'Time up — Player {l} loses on time, Player {w} wins',
+            btnStart: 'Start game', btnSettings: 'Time settings', btnPause: 'Pause',
+            btnReset: 'Reset', btnResume: 'Resume', btnNewGame: 'New game',
+            btnSoundOn: 'Sound on', btnSoundOff: 'Sound off',
+            hintReady: 'Player 1 moves first. You can set a separate time for each player (default: 10 min each, no byoyomi).',
+            hintRunning: 'After you move, tap your panel to switch turns',
+            hintPaused: "The clock is stopped. Resuming restarts Player {n}'s clock.",
+            hintFinished: 'Start a new game with the same time, or change it in Time settings',
+            wake: 'Screen on',
+            annStart: 'Game started. Player 1 to move.',
+            annTurn: 'Player {n} to move. {t} left.',
+            annPause: 'Paused.',
+            annResume: 'Resumed. Player {n} to move.',
+            annFinish: 'Time up. Player {l} loses on time. Player {w} wins.',
+            annReset: 'Clock reset.',
+            setTitle: 'Time settings',
+            setLead: 'Pick a shared preset, or set minutes and seconds for each player. No byoyomi or increments.',
+            presetSuffix: ' min', minUnit: 'min', secUnit: 'sec',
+            btnClose: 'Close', btnApply: 'Apply',
+            setErr: 'Please give each player at least 1 second.',
+            confirmTitle: 'Reset the game?',
+            confirmBody: 'Both clocks return to the set starting time.',
+            confirmSmall: 'If a game is in progress, its elapsed time will be discarded.',
+            btnCancel: 'Cancel', btnDoReset: 'Reset',
+            panelAria: "Player {n}'s clock. Tap to switch turns",
+            boardAria: 'Game clock',
+            presetGroup: 'Shared presets',
+            langBtn: '日本語'
+          }
+        };
+        var lang = (navigator.language && navigator.language.toLowerCase().indexOf('en') === 0) ? 'en' : 'ja';
+        function tr(key, params) {
+          var s = T[lang][key] || key;
+          if (params) {
+            for (var k in params) s = s.split('{' + k + '}').join(String(params[k]));
+          }
+          return s;
+        }
+
+        /* 設定された持ち時間（ミリ秒） */
+        var cfg = { 1: 10 * 60 * 1000, 2: 10 * 60 * 1000 };
+
+        /* 対局状態。残り時間は「手番開始時点の残量 − 実経過時間」で常に計算し、
+           setIntervalの誤差やバックグラウンド復帰の影響を受けないようにする。 */
+        var S = {
+          status: 'ready',           // ready | running | paused | finished
+          turn: 1,                   // 現在の手番
+          remain: { 1: cfg[1], 2: cfg[2] },
+          base: cfg[1],              // 手番プレイヤーの、手番開始時点の残量
+          turnStart: 0,              // 手番開始の時刻（Date.now）
+          winner: 0, loser: 0,
+          sound: true
+        };
+
+        var timerId = null;
+
+        /* ---------- 表示 ---------- */
+        function fmt(ms) {
+          ms = Math.max(0, ms);
+          var totalSec = ms / 1000;
+          if (totalSec > 20) {
+            var s = Math.ceil(totalSec);
+            var m = Math.floor(s / 60);
+            var r = s % 60;
+            return m + ':' + (r < 10 ? '0' : '') + r;
+          }
+          var t = Math.floor(totalSec * 10) / 10;
+          var m2 = Math.floor(t / 60);
+          var r2 = (t - m2 * 60).toFixed(1);
+          if (r2.length < 4) r2 = '0' + r2;
+          return m2 + ':' + r2;
+        }
+        function fmtLong(ms) {
+          var s = Math.round(ms / 1000);
+          var m = Math.floor(s / 60), r = s % 60;
+          if (lang === 'en') {
+            if (m === 0) return r + ' sec';
+            if (r === 0) return m + ' min';
+            return m + ' min ' + r + ' sec';
+          }
+          if (m === 0) return r + '秒';
+          if (r === 0) return m + '分';
+          return m + '分' + r + '秒';
+        }
+        function liveRemain(p) {
+          if (S.status === 'running' && p === S.turn) {
+            return S.base - (Date.now() - S.turnStart);
+          }
+          return S.remain[p];
+        }
+        function render() {
+          [1, 2].forEach(function (p) {
+            var ms = liveRemain(p);
+            timeEls[p].textContent = fmt(ms);
+            panels[p].classList.toggle('active', (S.status === 'running' || S.status === 'paused') && S.turn === p);
+            panels[p].classList.toggle('low', S.status !== 'finished' && ms <= 60000 && ms > 20000);
+            panels[p].classList.toggle('critical', S.status !== 'finished' && ms <= 20000 && ms > 0);
+            panels[p].classList.toggle('won', S.status === 'finished' && S.winner === p);
+            panels[p].classList.toggle('lost', S.status === 'finished' && S.loser === p);
+            if (S.status === 'finished') {
+              tagEls[p].textContent = (S.winner === p) ? tr('wonTag') : tr('lostTag');
+              subEls[p].textContent = (S.winner === p) ? tr('subWin') : tr('subLose');
+            } else if (S.status === 'ready') {
+              tagEls[p].textContent = tr('turnTag');
+              subEls[p].textContent = tr('subTime', { t: fmtLong(cfg[p]) });
+            } else {
+              tagEls[p].textContent = tr('turnTag');
+              subEls[p].textContent = (S.turn === p)
+                ? (S.status === 'paused' ? tr('subPaused') : tr('subThinking'))
+                : tr('subWaiting');
+            }
+          });
+          els.body.dataset.status = S.status;
+          renderCenter();
+        }
+        function btn(label, cls, fn, id) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cbtn' + (cls ? ' ' + cls : '');
+          b.textContent = label;
+          if (id) b.id = id;
+          b.addEventListener('click', fn);
+          return b;
+        }
+        function renderCenter() {
+          els.controls.innerHTML = '';
+          if (S.status === 'ready') {
+            els.status.textContent = tr('statusReady');
+            els.controls.appendChild(btn(tr('btnStart'), 'primary', startGame));
+            els.controls.appendChild(btn(tr('btnSettings'), 'ghost', openSettings));
+            els.hint.textContent = tr('hintReady');
+          } else if (S.status === 'running') {
+            els.status.textContent = tr('statusTurn', { n: S.turn });
+            els.controls.appendChild(btn(tr('btnPause'), '', pauseGame));
+            els.controls.appendChild(btn(tr('btnReset'), 'ghost', askReset));
+            els.controls.appendChild(btn(S.sound ? tr('btnSoundOn') : tr('btnSoundOff'), 'ghost', toggleSound));
+            els.hint.textContent = tr('hintRunning');
+          } else if (S.status === 'paused') {
+            els.status.textContent = tr('statusPaused', { n: S.turn });
+            els.controls.appendChild(btn(tr('btnResume'), 'primary', resumeGame));
+            els.controls.appendChild(btn(tr('btnReset'), 'ghost', askReset));
+            els.hint.textContent = tr('hintPaused', { n: S.turn });
+          } else if (S.status === 'finished') {
+            els.status.textContent = tr('statusFinished', { l: S.loser, w: S.winner });
+            els.controls.appendChild(btn(tr('btnNewGame'), 'primary', resetGame));
+            els.controls.appendChild(btn(tr('btnSettings'), 'ghost', openSettings));
+            els.hint.textContent = tr('hintFinished');
+          }
+        }
+
+        /* ---------- Wake Lock（画面を消灯させない） ---------- */
+        var wakeLock = null;
+        function updateWakeChip() {
+          els.wakeChip.classList.toggle('on', !!wakeLock);
+        }
+        function requestWake() {
+          if (!('wakeLock' in navigator)) { updateWakeChip(); return; }
+          navigator.wakeLock.request('screen').then(function (lock) {
+            wakeLock = lock;
+            lock.addEventListener('release', function () {
+              if (wakeLock === lock) wakeLock = null;
+              updateWakeChip();
+            });
+            updateWakeChip();
+          }).catch(function () { updateWakeChip(); });
+        }
+        function releaseWake() {
+          if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); }
+          updateWakeChip();
+        }
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') {
+            if (S.status === 'running') { requestWake(); tick(); }
+          }
+        });
+
+        /* ---------- 音（Web Audio：着手クリックと時間切れ） ---------- */
+        var audioCtx = null;
+        function beep(freq, dur, delay, type) {
+          if (!S.sound) return;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            var t0 = audioCtx.currentTime + (delay || 0);
+            var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = type || 'sine'; o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(t0); o.stop(t0 + dur + 0.05);
+          } catch (e) { /* 音が出ない環境でも時計は動かす */ }
+        }
+        function clickSound() { beep(1500, 0.05, 0, 'square'); }
+        function alarmSound() { beep(880, 0.22, 0); beep(880, 0.22, 0.32); beep(1174, 0.45, 0.64); }
+        function toggleSound() { S.sound = !S.sound; if (S.sound) clickSound(); render(); }
+
+        /* ---------- 計時 ---------- */
+        function tick() {
+          if (S.status !== 'running') return;
+          if (liveRemain(S.turn) <= 0) { finishGame(S.turn); return; }
+          render();
+        }
+        function startTicker() {
+          stopTicker();
+          timerId = setInterval(tick, 100);
+        }
+        function stopTicker() {
+          if (timerId) { clearInterval(timerId); timerId = null; }
+        }
+        function commitTurn() {
+          S.remain[S.turn] = Math.max(0, liveRemain(S.turn));
+        }
+
+        function startGame() {
+          S.remain[1] = cfg[1]; S.remain[2] = cfg[2];
+          S.turn = 1; S.winner = 0; S.loser = 0;
+          S.base = S.remain[1];
+          S.turnStart = Date.now();
+          S.status = 'running';
+          requestWake();
+          startTicker();
+          clickSound();
+          els.announce.textContent = tr('annStart');
+          render();
+        }
+        function switchTurn() {
+          if (S.status !== 'running') return;
+          commitTurn();
+          if (S.remain[S.turn] <= 0) { finishGame(S.turn); return; }
+          S.turn = (S.turn === 1) ? 2 : 1;
+          S.base = S.remain[S.turn];
+          S.turnStart = Date.now();
+          clickSound();
+          els.announce.textContent = tr('annTurn', { n: S.turn, t: fmt(S.remain[S.turn]) });
+          render();
+        }
+        function pauseGame() {
+          if (S.status !== 'running') return;
+          commitTurn();
+          S.status = 'paused';
+          stopTicker();
+          releaseWake();
+          els.announce.textContent = tr('annPause');
+          render();
+        }
+        function resumeGame() {
+          if (S.status !== 'paused') return;
+          S.base = S.remain[S.turn];
+          S.turnStart = Date.now();
+          S.status = 'running';
+          requestWake();
+          startTicker();
+          clickSound();
+          els.announce.textContent = tr('annResume', { n: S.turn });
+          render();
+        }
+        function finishGame(loser) {
+          S.loser = loser;
+          S.winner = (loser === 1) ? 2 : 1;
+          S.remain[loser] = 0;
+          S.status = 'finished';
+          stopTicker();
+          releaseWake();
+          alarmSound();
+          if (navigator.vibrate) { try { navigator.vibrate([120, 60, 120, 60, 240]); } catch (e) {} }
+          els.announce.textContent = tr('annFinish', { l: loser, w: S.winner });
+          render();
+        }
+        function resetGame() {
+          stopTicker();
+          releaseWake();
+          S.status = 'ready';
+          S.turn = 1; S.winner = 0; S.loser = 0;
+          S.remain[1] = cfg[1]; S.remain[2] = cfg[2];
+          els.announce.textContent = tr('annReset');
+          render();
+        }
+
+        /* ---------- 初期化の確認 ---------- */
+        function askReset() {
+          if (S.status === 'running') pauseGame();
+          els.confirmOverlay.classList.add('open');
+        }
+        $('confirmNo').addEventListener('click', function () {
+          els.confirmOverlay.classList.remove('open');
+        });
+        $('confirmYes').addEventListener('click', function () {
+          els.confirmOverlay.classList.remove('open');
+          resetGame();
+        });
+
+        /* ---------- 設定 ---------- */
+        function openSettings() {
+          $('min1').value = Math.floor(cfg[1] / 60000);
+          $('sec1').value = Math.floor((cfg[1] % 60000) / 1000);
+          $('min2').value = Math.floor(cfg[2] / 60000);
+          $('sec2').value = Math.floor((cfg[2] % 60000) / 1000);
+          els.settingsErr.textContent = '';
+          markPreset();
+          els.settingsOverlay.classList.add('open');
+        }
+        function closeSettings() { els.settingsOverlay.classList.remove('open'); }
+        function markPreset() {
+          var m1 = parseInt($('min1').value, 10), s1 = parseInt($('sec1').value, 10);
+          var m2 = parseInt($('min2').value, 10), s2 = parseInt($('sec2').value, 10);
+          var same = (m1 === m2 && s1 === s2 && s1 === 0);
+          var nodes = document.querySelectorAll('#presetRow .preset');
+          for (var i = 0; i < nodes.length; i++) {
+            var pm = parseInt(nodes[i].getAttribute('data-min'), 10);
+            nodes[i].classList.toggle('sel', same && pm === m1);
+          }
+        }
+        document.querySelectorAll('#presetRow .preset').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var m = b.getAttribute('data-min');
+            $('min1').value = m; $('sec1').value = 0;
+            $('min2').value = m; $('sec2').value = 0;
+            els.settingsErr.textContent = '';
+            markPreset();
+          });
+        });
+        ['min1', 'sec1', 'min2', 'sec2'].forEach(function (id) {
+          $(id).addEventListener('input', markPreset);
+        });
+        $('settingsCancel').addEventListener('click', closeSettings);
+        $('settingsApply').addEventListener('click', function () {
+          function read(mId, sId) {
+            var m = parseInt($(mId).value, 10), s = parseInt($(sId).value, 10);
+            if (isNaN(m)) m = 0;
+            if (isNaN(s)) s = 0;
+            m = Math.min(180, Math.max(0, m));
+            s = Math.min(59, Math.max(0, s));
+            return (m * 60 + s) * 1000;
+          }
+          var t1 = read('min1', 'sec1'), t2 = read('min2', 'sec2');
+          if (t1 < 1000 || t2 < 1000) {
+            els.settingsErr.textContent = tr('setErr');
+            return;
+          }
+          cfg[1] = t1; cfg[2] = t2;
+          closeSettings();
+          resetGame();
+        });
+        /* オーバーレイの外側タップで閉じる（設定のみ） */
+        els.settingsOverlay.addEventListener('click', function (e) {
+          if (e.target === els.settingsOverlay) closeSettings();
+        });
+
+        /* ---------- 言語の適用 ---------- */
+        function applyLang() {
+          document.documentElement.lang = (lang === 'en') ? 'en' : 'ja';
+          document.title = tr('title');
+          $('who1').textContent = tr('player', { n: 1 });
+          $('who2').textContent = tr('player', { n: 2 });
+          els.wakeChip.textContent = tr('wake');
+          els.panel1.setAttribute('aria-label', tr('panelAria', { n: 1 }));
+          els.panel2.setAttribute('aria-label', tr('panelAria', { n: 2 }));
+          $('boardGroup').setAttribute('aria-label', tr('boardAria'));
+          $('langBtn').textContent = tr('langBtn');
+          /* 設定シート */
+          $('settingsTitle').textContent = tr('setTitle');
+          $('settingsLead').textContent = tr('setLead');
+          $('presetRow').setAttribute('aria-label', tr('presetGroup'));
+          var presets = document.querySelectorAll('#presetRow .preset');
+          for (var i = 0; i < presets.length; i++) {
+            presets[i].textContent = presets[i].getAttribute('data-min') + tr('presetSuffix');
+          }
+          $('setP1').textContent = tr('player', { n: 1 });
+          $('setP2').textContent = tr('player', { n: 2 });
+          var um = document.querySelectorAll('.unit-min'), us = document.querySelectorAll('.unit-sec');
+          for (var j = 0; j < um.length; j++) um[j].textContent = tr('minUnit');
+          for (var k = 0; k < us.length; k++) us[k].textContent = tr('secUnit');
+          $('settingsCancel').textContent = tr('btnClose');
+          $('settingsApply').textContent = tr('btnApply');
+          /* 確認ダイアログ */
+          $('confirmTitle').textContent = tr('confirmTitle');
+          $('confirmBody').textContent = tr('confirmBody');
+          $('confirmSmall').textContent = tr('confirmSmall');
+          $('confirmNo').textContent = tr('btnCancel');
+          $('confirmYes').textContent = tr('btnDoReset');
+          render();
+        }
+        $('langBtn').addEventListener('click', function () {
+          lang = (lang === 'ja') ? 'en' : 'ja';
+          applyLang();
+        });
+
+        /* ---------- 入力 ---------- */
+        els.panel1.addEventListener('click', switchTurn);
+        els.panel2.addEventListener('click', switchTurn);
+        document.addEventListener('keydown', function (e) {
+          var tag = (e.target && e.target.tagName) || '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+          if (els.settingsOverlay.classList.contains('open') || els.confirmOverlay.classList.contains('open')) return;
+          if (e.code === 'Space') { e.preventDefault(); switchTurn(); }
+          else if (e.key === 'p' || e.key === 'P') {
+            if (S.status === 'running') pauseGame();
+            else if (S.status === 'paused') resumeGame();
+          }
+        });
+
+        applyLang();
+      })();
+    </script>
+  </body>
+</html>
