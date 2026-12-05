@@ -5,6 +5,8 @@ A two-player game clock for shogi, chess, othello, and other board games.
 
 **Live version / 公開ページ:** https://hatch11-code.github.io/game-clock/
 
+![game-clock screenshot](%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%B3%E3%82%B7%E3%83%A7%E3%83%88%202026-12-05%20201708.png)
+
 ---
 
 ## 日本語
