@@ -716,10 +716,9 @@
           finishGame(p);
           return true;
         }
-        /* 秒読みの残り5秒から「ピピピピ」と0.25秒間隔で連続して鳴らす。
+        /* 残り5秒から「ピピピピ」と0.25秒間隔で連続して鳴らす（持ち時間・秒読みどちらでも）。
            1秒ごとに、その秒の4回分を音声側で正確な間隔に予約する。 */
         function byoCountdown() {
-          if (!S.inByo[S.turn]) return;
           var r = liveRemain(S.turn);
           var sec = Math.ceil(r / 1000);
           if (sec <= 5 && sec >= 1 && sec !== S.lastBeepSec) {
