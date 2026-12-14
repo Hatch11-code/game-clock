@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>将棋対局時計</title>
-    <meta name="description" content="将棋・チェス・オセロなどに使える、ブラウザだけで動く2人用対局時計。A free two-player game clock for shogi, chess, othello and other board games. Runs entirely in your browser, with optional Fischer increment." />
+    <meta name="description" content="将棋・チェス・オセロなどに使える、ブラウザだけで動く2人用対局時計。A free two-player game clock for shogi, chess, othello and other board games. Runs entirely in your browser, with byoyomi and optional Fischer increment." />
     <meta property="og:title" content="game-clock — 2人用対局時計 / Two-player Game Clock" />
     <meta property="og:description" content="将棋・チェス・オセロなどに使える、ブラウザだけで動く2人用対局時計。A free two-player game clock for shogi, chess, othello and other board games." />
     <meta property="og:image" content="https://raw.githubusercontent.com/Hatch11-code/game-clock/main/screenshot.png" />
@@ -332,7 +332,7 @@
     <div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="sheet">
         <h2 id="settingsTitle">持ち時間の設定</h2>
-        <p class="lead" id="settingsLead">両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。秒読み・時間追加はありません。</p>
+        <p class="lead" id="settingsLead">両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。秒読みと1手ごとの加算も設定できます。</p>
         <div class="preset-row" id="presetRow" role="group" aria-label="共通プリセット">
           <button type="button" class="preset" data-min="3">3分</button>
           <button type="button" class="preset" data-min="5">5分</button>
@@ -349,6 +349,12 @@
           <button type="button" class="preset inc-preset" data-inc="5">+5秒</button>
           <button type="button" class="preset inc-preset" data-inc="10">+10秒</button>
         </div>
+        <div class="preset-row" id="byoPresetRow" role="group" aria-label="秒読みプリセット">
+          <button type="button" class="preset byo-preset sel" data-byo="0">秒読みなし</button>
+          <button type="button" class="preset byo-preset" data-byo="10">秒読み10秒</button>
+          <button type="button" class="preset byo-preset" data-byo="30">秒読み30秒</button>
+          <button type="button" class="preset byo-preset" data-byo="60">秒読み60秒</button>
+        </div>
         <div class="player-set">
           <h3 id="setP1">プレイヤー1</h3>
           <div class="time-inputs">
@@ -357,6 +363,9 @@
           </div>
           <div class="time-inputs inc-row">
             <label><span class="inc-label">加算（1手ごと）</span><input type="number" id="inc1" min="0" max="60" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
+          </div>
+          <div class="time-inputs inc-row">
+            <label><span class="byo-label">秒読み（持ち時間が切れたら1手ごと）</span><input type="number" id="byo1" min="0" max="300" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
           </div>
         </div>
         <div class="player-set">
@@ -367,6 +376,9 @@
           </div>
           <div class="time-inputs inc-row">
             <label><span class="inc-label">加算（1手ごと）</span><input type="number" id="inc2" min="0" max="60" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
+          </div>
+          <div class="time-inputs inc-row">
+            <label><span class="byo-label">秒読み（持ち時間が切れたら1手ごと）</span><input type="number" id="byo2" min="0" max="300" step="1" value="0" inputmode="numeric" /> <span class="unit-sec">秒</span></label>
           </div>
         </div>
         <p class="err" id="settingsErr" role="alert"></p>
@@ -425,6 +437,7 @@
             subLose: '持ち時間を使い切りました',
             subThinking: '考え中…着手したらタップ',
             subPaused: '一時停止中',
+            subByo: '秒読み中…着手したらタップ',
             subWaiting: '相手の着手を待っています',
             statusReady: '対局の準備ができました',
             statusTurn: 'プレイヤー{n} の手番',
@@ -433,7 +446,8 @@
             btnStart: '対局開始', btnSettings: '時間設定', btnPause: '一時停止',
             btnReset: '初期化', btnResume: '再開する', btnNewGame: 'もう一局',
             btnSoundOn: '音 オン', btnSoundOff: '音 オフ',
-            hintReady: 'プレイヤー1の手番から始まります。持ち時間はプレイヤーごとに設定できます（初期値：各10分／加算なし）',
+            hintReady: 'プレイヤー1の手番から始まります。持ち時間・秒読み・加算はプレイヤーごとに設定できます（初期値：各10分／秒読みなし）',
+            annByo: 'プレイヤー{n}、秒読みに入りました。',
             hintRunning: '着手したら、自分の側のパネルをタップして手番交代',
             hintPaused: '時計は止まっています。再開するとプレイヤー{n} の時間が進みます',
             hintFinished: '同じ持ち時間でもう一局始めるか、時間設定から変更できます',
@@ -445,11 +459,12 @@
             annFinish: '時間切れ。プレイヤー{l}の切れ負け、プレイヤー{w}の勝ちです。',
             annReset: '初期化しました。',
             setTitle: '持ち時間の設定',
-            setLead: '両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。1手ごとの加算（フィッシャー方式）も設定できます。秒読みはありません。',
+            setLead: '両者共通のプリセットか、プレイヤーごとの分・秒を指定できます。持ち時間が切れたあとの秒読みと、1手ごとの加算（フィッシャー方式）も設定できます。',
+            setByo: '秒読み（持ち時間が切れたら1手ごと）', byoPresetGroup: '秒読みプリセット', byoNone: '秒読みなし', byoPrefix: '秒読み', byoShort: '秒読み{t}',
             setInc: '加算（1手ごと）', incPresetGroup: '加算プリセット', incSuffix: '秒',
             presetSuffix: '分', minUnit: '分', secUnit: '秒',
             btnClose: '閉じる', btnApply: 'この時間で決定',
-            setErr: '持ち時間は各プレイヤー1秒以上で設定してください。',
+            setErr: '持ち時間か秒読みを、各プレイヤー1秒以上で設定してください。',
             confirmTitle: '対局を初期化しますか？',
             confirmBody: '両者の残り時間は、設定した持ち時間に戻ります。',
             confirmSmall: '対局中の場合、ここまでの経過は破棄されます。',
@@ -468,6 +483,7 @@
             subLose: 'Ran out of time',
             subThinking: 'Thinking… tap after you move',
             subPaused: 'Paused',
+            subByo: 'Byoyomi… tap after you move',
             subWaiting: "Waiting for your opponent's move",
             statusReady: 'Ready to start',
             statusTurn: 'Player {n} to move',
@@ -476,7 +492,8 @@
             btnStart: 'Start game', btnSettings: 'Time settings', btnPause: 'Pause',
             btnReset: 'Reset', btnResume: 'Resume', btnNewGame: 'New game',
             btnSoundOn: 'Sound on', btnSoundOff: 'Sound off',
-            hintReady: 'Player 1 moves first. You can set a separate time for each player (default: 10 min each, no increment).',
+            hintReady: 'Player 1 moves first. Main time, byoyomi and increment can be set per player (default: 10 min each, no byoyomi).',
+            annByo: 'Player {n} is now in byoyomi.',
             hintRunning: 'After you move, tap your panel to switch turns',
             hintPaused: "The clock is stopped. Resuming restarts Player {n}'s clock.",
             hintFinished: 'Start a new game with the same time, or change it in Time settings',
@@ -488,11 +505,12 @@
             annFinish: 'Time up. Player {l} loses on time. Player {w} wins.',
             annReset: 'Clock reset.',
             setTitle: 'Time settings',
-            setLead: 'Pick a shared preset, or set minutes and seconds for each player. Optional Fischer increment per move. No byoyomi.',
+            setLead: 'Pick a shared preset, or set minutes and seconds for each player. Optional byoyomi after main time runs out, and optional Fischer increment per move.',
+            setByo: 'Byoyomi (per move after main time)', byoPresetGroup: 'Byoyomi presets', byoNone: 'No byoyomi', byoPrefix: 'Byoyomi ', byoShort: 'byoyomi {t}',
             setInc: 'Increment per move', incPresetGroup: 'Increment presets', incSuffix: ' sec',
             presetSuffix: ' min', minUnit: 'min', secUnit: 'sec',
             btnClose: 'Close', btnApply: 'Apply',
-            setErr: 'Please give each player at least 1 second.',
+            setErr: 'Please give each player at least 1 second of main time or byoyomi.',
             confirmTitle: 'Reset the game?',
             confirmBody: 'Both clocks return to the set starting time.',
             confirmSmall: 'If a game is in progress, its elapsed time will be discarded.',
@@ -515,6 +533,7 @@
         /* 設定された持ち時間（ミリ秒） */
         var cfg = { 1: 10 * 60 * 1000, 2: 10 * 60 * 1000 };
         var cfgInc = { 1: 0, 2: 0 };  /* 1手ごとの加算（ミリ秒、フィッシャー方式） */
+        var cfgByo = { 1: 0, 2: 0 };  /* 秒読み（ミリ秒）。持ち時間が切れたら1手ごとにこの時間 */
 
         /* 対局状態。残り時間は「手番開始時点の残量 − 実経過時間」で常に計算し、
            setIntervalの誤差やバックグラウンド復帰の影響を受けないようにする。 */
@@ -525,6 +544,8 @@
           base: cfg[1],              // 手番プレイヤーの、手番開始時点の残量
           turnStart: 0,              // 手番開始の時刻（Date.now）
           winner: 0, loser: 0,
+          inByo: { 1: false, 2: false },  // 秒読みに入っているか
+          lastBeepSec: -1,
           sound: true
         };
 
@@ -578,12 +599,12 @@
               subEls[p].textContent = (S.winner === p) ? tr('subWin') : tr('subLose');
             } else if (S.status === 'ready') {
               tagEls[p].textContent = tr('turnTag');
-              subEls[p].textContent = tr('subTime', { t: fmtLong(cfg[p]) + (cfgInc[p] > 0 ? ' +' + Math.round(cfgInc[p] / 1000) + (lang === 'en' ? 's' : '秒') : '') });
+              subEls[p].textContent = tr('subTime', { t: fmtLong(cfg[p]) + (cfgInc[p] > 0 ? ' +' + Math.round(cfgInc[p] / 1000) + (lang === 'en' ? 's' : '秒') : '') + (cfgByo[p] > 0 ? (lang === 'en' ? ', ' : '・') + tr('byoShort', { t: fmtLong(cfgByo[p]) }) : '') });
             } else {
               tagEls[p].textContent = tr('turnTag');
               subEls[p].textContent = (S.turn === p)
-                ? (S.status === 'paused' ? tr('subPaused') : tr('subThinking'))
-                : tr('subWaiting');
+                ? (S.status === 'paused' ? tr('subPaused') : (S.inByo[p] ? tr('subByo') : tr('subThinking')))
+                : (S.inByo[p] ? tr('byoShort', { t: fmtLong(cfgByo[p]) }) : tr('subWaiting'));
             }
           });
           els.body.dataset.status = S.status;
@@ -674,8 +695,36 @@
         /* ---------- 計時 ---------- */
         function tick() {
           if (S.status !== 'running') return;
-          if (liveRemain(S.turn) <= 0) { finishGame(S.turn); return; }
+          if (checkTimeout()) return;
+          byoCountdown();
           render();
+        }
+        /* 持ち時間切れの判定。秒読みがあれば秒読みに入り、なければ切れ負け。
+           対局が終わったら true を返す。 */
+        function checkTimeout() {
+          if (liveRemain(S.turn) > 0) return false;
+          var p = S.turn;
+          if (!S.inByo[p] && cfgByo[p] > 0) {
+            S.turnStart = S.turnStart + S.base;  // 持ち時間が尽きた瞬間から秒読み開始
+            S.base = cfgByo[p];
+            S.inByo[p] = true;
+            S.lastBeepSec = -1;
+            beep(2000, 0.1, 0, 'square');
+            els.announce.textContent = tr('annByo', { n: p });
+            if (liveRemain(p) > 0) return false;
+          }
+          finishGame(p);
+          return true;
+        }
+        /* 秒読みの残り5秒から毎秒ピッ */
+        function byoCountdown() {
+          if (!S.inByo[S.turn]) return;
+          var sec = Math.ceil(liveRemain(S.turn) / 1000);
+          if (sec <= 5 && sec >= 1 && sec !== S.lastBeepSec) {
+            S.lastBeepSec = sec;
+            /* 「ピ、ピ、ピ」と1秒ごとに同じ音を一定間隔で */
+            beep(2000, 0.1, 0, 'square');
+          }
         }
         function startTicker() {
           stopTicker();
@@ -691,6 +740,7 @@
         function startGame() {
           S.remain[1] = cfg[1]; S.remain[2] = cfg[2];
           S.turn = 1; S.winner = 0; S.loser = 0;
+          S.inByo = { 1: false, 2: false }; S.lastBeepSec = -1;
           S.base = S.remain[1];
           S.turnStart = Date.now();
           S.status = 'running';
@@ -702,18 +752,21 @@
         }
         function switchTurn() {
           if (S.status !== 'running') return;
+          if (checkTimeout()) return;
           commitTurn();
-          if (S.remain[S.turn] <= 0) { finishGame(S.turn); return; }
-          if (cfgInc[S.turn] > 0) S.remain[S.turn] += cfgInc[S.turn];
+          if (S.inByo[S.turn]) S.remain[S.turn] = cfgByo[S.turn];  // 秒読みは1手ごとにリセット
+          else if (cfgInc[S.turn] > 0) S.remain[S.turn] += cfgInc[S.turn];
           S.turn = (S.turn === 1) ? 2 : 1;
           S.base = S.remain[S.turn];
           S.turnStart = Date.now();
+          S.lastBeepSec = -1;
           clickSound();
           els.announce.textContent = tr('annTurn', { n: S.turn, t: fmt(S.remain[S.turn]) });
           render();
         }
         function pauseGame() {
           if (S.status !== 'running') return;
+          if (checkTimeout()) return;
           commitTurn();
           S.status = 'paused';
           stopTicker();
@@ -750,6 +803,7 @@
           S.status = 'ready';
           S.turn = 1; S.winner = 0; S.loser = 0;
           S.remain[1] = cfg[1]; S.remain[2] = cfg[2];
+          S.inByo = { 1: false, 2: false };
           els.announce.textContent = tr('annReset');
           render();
         }
@@ -775,9 +829,12 @@
           $('sec2').value = Math.floor((cfg[2] % 60000) / 1000);
           $('inc1').value = Math.round(cfgInc[1] / 1000);
           $('inc2').value = Math.round(cfgInc[2] / 1000);
+          $('byo1').value = Math.round(cfgByo[1] / 1000);
+          $('byo2').value = Math.round(cfgByo[2] / 1000);
           els.settingsErr.textContent = '';
           markPreset();
           markIncPreset();
+          markByoPreset();
           els.settingsOverlay.classList.add('open');
         }
         function closeSettings() { els.settingsOverlay.classList.remove('open'); }
@@ -822,6 +879,25 @@
         ['inc1', 'inc2'].forEach(function (id) {
           $(id).addEventListener('input', markIncPreset);
         });
+        function markByoPreset() {
+          var b1 = parseInt($('byo1').value, 10), b2 = parseInt($('byo2').value, 10);
+          var nodes = document.querySelectorAll('#byoPresetRow .preset');
+          for (var i = 0; i < nodes.length; i++) {
+            var pb = parseInt(nodes[i].getAttribute('data-byo'), 10);
+            nodes[i].classList.toggle('sel', b1 === b2 && pb === b1);
+          }
+        }
+        document.querySelectorAll('#byoPresetRow .preset').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var v = b.getAttribute('data-byo');
+            $('byo1').value = v; $('byo2').value = v;
+            els.settingsErr.textContent = '';
+            markByoPreset();
+          });
+        });
+        ['byo1', 'byo2'].forEach(function (id) {
+          $(id).addEventListener('input', markByoPreset);
+        });
         $('settingsCancel').addEventListener('click', closeSettings);
         $('settingsApply').addEventListener('click', function () {
           function read(mId, sId) {
@@ -833,7 +909,13 @@
             return (m * 60 + s) * 1000;
           }
           var t1 = read('min1', 'sec1'), t2 = read('min2', 'sec2');
-          if (t1 < 1000 || t2 < 1000) {
+          function readByo(id) {
+            var v = parseInt($(id).value, 10);
+            if (isNaN(v)) v = 0;
+            return Math.min(300, Math.max(0, v)) * 1000;
+          }
+          var b1 = readByo('byo1'), b2 = readByo('byo2');
+          if (t1 + b1 < 1000 || t2 + b2 < 1000) {
             els.settingsErr.textContent = tr('setErr');
             return;
           }
@@ -844,6 +926,7 @@
             return Math.min(60, Math.max(0, v)) * 1000;
           }
           cfgInc[1] = readInc('inc1'); cfgInc[2] = readInc('inc2');
+          cfgByo[1] = b1; cfgByo[2] = b2;
           closeSettings();
           resetGame();
         });
@@ -876,6 +959,14 @@
           var il = document.querySelectorAll('.inc-label');
           for (var a = 0; a < il.length; a++) il[a].textContent = tr('setInc');
           $('incPresetRow').setAttribute('aria-label', tr('incPresetGroup'));
+          var bl = document.querySelectorAll('.byo-label');
+          for (var c = 0; c < bl.length; c++) bl[c].textContent = tr('setByo');
+          $('byoPresetRow').setAttribute('aria-label', tr('byoPresetGroup'));
+          var bpresets = document.querySelectorAll('#byoPresetRow .preset');
+          for (var d = 0; d < bpresets.length; d++) {
+            var bv = bpresets[d].getAttribute('data-byo');
+            bpresets[d].textContent = (bv === '0') ? tr('byoNone') : tr('byoPrefix') + bv + tr('incSuffix').trim();
+          }
           var ipresets = document.querySelectorAll('#incPresetRow .preset');
           for (var b = 0; b < ipresets.length; b++) {
             ipresets[b].textContent = '+' + ipresets[b].getAttribute('data-inc') + tr('incSuffix');
