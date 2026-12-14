@@ -709,7 +709,7 @@
             S.base = cfgByo[p];
             S.inByo[p] = true;
             S.lastBeepSec = -1;
-            beep(1046, 0.18, 0);
+            beep(2000, 0.07, 0, 'square'); beep(2000, 0.07, 0.11, 'square');
             els.announce.textContent = tr('annByo', { n: p });
             if (liveRemain(p) > 0) return false;
           }
@@ -722,7 +722,9 @@
           var sec = Math.ceil(liveRemain(S.turn) / 1000);
           if (sec <= 5 && sec >= 1 && sec !== S.lastBeepSec) {
             S.lastBeepSec = sec;
-            beep(sec === 1 ? 1320 : 990, 0.08, 0);
+            /* 目覚まし時計のような「ピピピッ」。最後の1秒は4連 */
+            var n = (sec === 1) ? 4 : 3;
+            for (var i = 0; i < n; i++) beep(2000, 0.07, i * 0.11, 'square');
           }
         }
         function startTicker() {
