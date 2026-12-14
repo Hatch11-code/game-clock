@@ -716,17 +716,17 @@
           finishGame(p);
           return true;
         }
-        /* 残り5秒から「ピピピピ」と0.25秒間隔で連続して鳴らす（持ち時間・秒読みどちらでも）。
-           1秒ごとに、その秒の4回分を音声側で正確な間隔に予約する。 */
+        /* 残り5秒から「ピピピピ」と0.1秒間隔（1秒に10回）で連続して鳴らす（持ち時間・秒読みどちらでも）。
+           1秒ごとに、その秒の10回分を音声側で正確な間隔に予約する。 */
         function byoCountdown() {
           var r = liveRemain(S.turn);
           var sec = Math.ceil(r / 1000);
           if (sec <= 5 && sec >= 1 && sec !== S.lastBeepSec) {
             S.lastBeepSec = sec;
             var since = (sec * 1000 - r) / 1000;  // この秒に入ってからの経過
-            for (var k = 0; k < 4; k++) {
-              var d = k * 0.25 - since;
-              if (d >= -0.02) beep(2000, 0.07, Math.max(0, d), 'square');
+            for (var k = 0; k < 10; k++) {
+              var d = k * 0.1 - since;
+              if (d >= -0.02) beep(2000, 0.04, Math.max(0, d), 'square');
             }
           }
         }
