@@ -716,14 +716,19 @@
           finishGame(p);
           return true;
         }
-        /* 秒読みの残り5秒から毎秒ピッ */
+        /* 秒読みの残り5秒から「ピピピピ」と0.25秒間隔で連続して鳴らす。
+           1秒ごとに、その秒の4回分を音声側で正確な間隔に予約する。 */
         function byoCountdown() {
           if (!S.inByo[S.turn]) return;
-          var sec = Math.ceil(liveRemain(S.turn) / 1000);
+          var r = liveRemain(S.turn);
+          var sec = Math.ceil(r / 1000);
           if (sec <= 5 && sec >= 1 && sec !== S.lastBeepSec) {
             S.lastBeepSec = sec;
-            /* 「ピ、ピ、ピ」と1秒ごとに同じ音を一定間隔で */
-            beep(2000, 0.1, 0, 'square');
+            var since = (sec * 1000 - r) / 1000;  // この秒に入ってからの経過
+            for (var k = 0; k < 4; k++) {
+              var d = k * 0.25 - since;
+              if (d >= -0.02) beep(2000, 0.07, Math.max(0, d), 'square');
+            }
           }
         }
         function startTicker() {
